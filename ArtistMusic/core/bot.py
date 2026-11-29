@@ -13,7 +13,9 @@
 # Unauthorized copying, modification, or redistribution
 # of this source code without permission is prohibited.
 # ==========================================================
+import asyncio
 import pyrogram
+from pyrogram.errors import FloodWait
 from typing import Optional
 
 from ArtistMusic import config, logger
@@ -96,7 +98,17 @@ class Bot(pyrogram.Client):
         Raises:
             SystemExit: If bot cannot access logger group or is not an admin.
         """
-        await super().start()
+        # Respect Telegram's auth rate limit instead of crashing/restarting.
+        while True:
+            try:
+                await super().start()
+                break
+            except FloodWait as exc:
+                wait_seconds = max(int(getattr(exc, "value", 1)), 1)
+                logger.warning(
+                    f"Telegram rate limit reached during bot login. Waiting {wait_seconds}s before retrying."
+                )
+                await asyncio.sleep(wait_seconds + 5)
 
         # Set bot information
         self.id = self.me.id
